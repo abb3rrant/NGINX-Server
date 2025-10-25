@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  nginx:
+    build: .
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./entrypoint.sh:/entrypoint.sh:ro
+      - certbot-webroot:/var/www/certbot
+      - certbot-certs:/etc/letsencrypt
+    environment:
+      - DOMAIN=yourdomain.com  # Replace with your actual domain
+      - EMAIL=your-email@example.com  # Replace with your email
+    depends_on:
+      - app  # Remove this if you don't have an app service
+    restart: unless-stopped
+
+  # Example app service (remove or modify as needed)
+  app:
+    image: nginx:alpine  # Replace with your actual app
+    volumes:
+      - ./html:/usr/share/nginx/html:ro  # Example static content
+    restart: unless-stopped
+
+  # Certbot renewal service (runs periodically)
+  certbot:
+    image: certbot/certbot
+    volumes:
+      - certbot-webroot:/var/www/certbot
+      - certbot-certs:/etc/letsencrypt
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+    restart: unless-stopped
+
+volumes:
+  certbot-webroot:
+  certbot-certs:
